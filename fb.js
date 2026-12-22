@@ -3,7 +3,6 @@
 // firestore.rules in the repo rb077858/5.
 const V = '12.3.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
-export const ADMIN_EMAIL = 'rb077858@gmail.com';
 const CONFIG = {
   apiKey: "AIzaSyCaqiOMadsIdkNQ4tLuYrqaOquB7kLuE1E",
   authDomain: "reembir-5.firebaseapp.com",

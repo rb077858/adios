@@ -1,6 +1,7 @@
 // Adios admin: approve, block and remove users of the Adios app, and make sign-up codes.
-// Only the admin's Google account gets in, and firestore.rules (ad_users, ad_codes) checks that on the server too.
-import { firebase, configured, ADMIN_EMAIL } from '../fb.js?v=1';
+// Only the admin's Google account gets in: firestore.rules (in the repo 5) lets only the admin read ad_users,
+// so anyone else is turned away by the server, and the page signs them out.
+import { firebase, configured } from '../fb.js?v=2';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,11 +18,10 @@ async function start() {
   A.getRedirectResult(auth).catch(showErr);
   A.onAuthStateChanged(auth, user => {
     if (!user || user.isAnonymous) { $('#login').classList.remove('hidden'); $('#app').classList.add('hidden'); $('#logout').classList.add('hidden'); return; }
-    if (user.email !== ADMIN_EMAIL) { $('#loginMsg').textContent = `החשבון ${user.email} אינו מנהל.`; A.signOut(auth); return; }
     enter(user);
   });
   $('#google').onclick = async () => {
-    const p = new A.GoogleAuthProvider(); p.setCustomParameters({ login_hint: ADMIN_EMAIL, prompt: 'select_account' });
+    const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
     try { await A.signInWithPopup(auth, p); }
     catch (e) {
       if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') A.signInWithRedirect(auth, p);
@@ -36,9 +36,17 @@ function enter(user) {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#logout').classList.remove('hidden');
   $('#who').textContent = user.email;
   const { db, F } = S.fb;
-  F.onSnapshot(F.collection(db, 'ad_users'), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => toast('שגיאה בקריאת משתמשים: ' + e.code));
+  F.onSnapshot(F.collection(db, 'ad_users'), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => {
+    if (e.code === 'permission-denied') notAdmin(user); else toast('שגיאה בקריאת משתמשים: ' + e.code);
+  });
   F.onSnapshot(F.collection(db, 'ad_invites'), s => { S.invites = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
   F.onSnapshot(F.collection(db, 'ad_codes'), s => { S.codes = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => toast('שגיאה בקריאת קודים: ' + e.code));
+}
+
+function notAdmin(user) {
+  $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#logout').classList.add('hidden'); $('#who').textContent = '';
+  $('#loginMsg').textContent = `החשבון ${user.email} אינו מנהל.`;
+  S.fb.A.signOut(S.fb.auth);
 }
 
 // ---------- tabs ----------
